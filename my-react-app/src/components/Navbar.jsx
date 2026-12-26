@@ -48,31 +48,30 @@ function Navbar({ searchTerm, setSearchTerm }) {
 
   return (
     <>
-      <nav className="navbar navbar-dark bg-black sticky-top shadow-sm py-2 px-3">
-        <div className="container-fluid px-0 d-flex align-items-center justify-content-between flex-nowrap gap-3">
-          
-          {/* 1. Left: Brand Logo */}
-          <Link className="navbar-brand fw-bold flex-shrink-0 m-0" to="/">
-            <img
-              src="/title.png"
-              alt="GroupBuy"
-              style={{ height: "clamp(28px, 4vw, 40px)", objectFit: "contain" }}
-            />
+      <nav className="navbar glass-navbar py-3 px-3">
+        <div className="container-fluid px-0 d-flex align-items-center gap-3">
+          <Link className="navbar-brand fw-bold flex-shrink-0 m-0 text-decoration-none" to="/">
+            <span className="d-inline-flex align-items-center gap-2">
+              <span className="brand-mark"><i className="bi bi-bag-heart-fill" /></span>
+              <span className="text-dark">Group<span className="text-primary">Buy</span></span>
+            </span>
           </Link>
 
-          {/* 2. Center: Search Bar (Aligned in the same row) */}
           <form
-            className="d-flex flex-grow-1 mx-2"
-            style={{ maxWidth: "520px" }}
+            className="d-none d-sm-flex flex-grow-1 mx-md-3"
+            style={{ maxWidth: "560px" }}
             onSubmit={(e) => {
               e.preventDefault();
               const q = searchTerm?.trim();
               if (q) navigate(`/search?q=${encodeURIComponent(q)}`);
             }}
           >
-            <div className="input-group">
+            <div className="input-group navbar-search">
+              <span className="input-group-text bg-white border-end-0 ps-3">
+                <i className="bi bi-search text-secondary" />
+              </span>
               <input
-                className="form-control border-0 bg-white"
+                className="form-control border-start-0 border-end-0 bg-white shadow-none"
                 type="text"
                 placeholder="Search products, deals, categories..."
                 value={setSearchTerm ? (searchTerm || "") : ""}
@@ -81,145 +80,76 @@ function Navbar({ searchTerm, setSearchTerm }) {
                     setSearchTerm(e.target.value);
                   }
                 }}
-                style={{ borderRadius: "8px 0 0 8px", fontSize: "14px" }}
+                aria-label="Search products and deals"
               />
               <button
-                className="btn btn-success px-3"
+                className="btn btn-primary px-4"
                 type="submit"
-                style={{ borderRadius: "0 8px 8px 0" }}
               >
-                🔍
+                Search
               </button>
             </div>
           </form>
 
-          {/* 3. Right: Desktop Actions & Mobile Menu Toggle */}
-          <div className="d-flex align-items-center gap-2 flex-shrink-0">
-            {/* Desktop Navigation */}
+          <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-auto">
             <div className="d-none d-md-flex align-items-center gap-2">
               {user ? (
-                <ul className="navbar-nav align-items-center gap-1 flex-row mb-0">
-                  {/* Cart Icon */}
-                  <li className="nav-item">
-                    <Link
-                      className="nav-link position-relative px-2 mx-1"
-                      to="/cart"
-                      title="Cart"
-                    >
-                      <span style={{ fontSize: "20px" }}>🛒</span>
-                      {cartCount > 0 && (
-                        <span
-                          className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
-                          style={{ fontSize: "10px" }}
-                        >
-                          {cartCount > 99 ? "99+" : cartCount}
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-
-                  {/* Wishlist Icon */}
-                  <li className="nav-item">
-                    <Link
-                      className="nav-link position-relative px-2 mx-1"
-                      to="/wishlist"
-                      title="Wishlist"
-                    >
-                      <span style={{ fontSize: "20px" }}>❤️</span>
-                      {wishlistCount > 0 && (
-                        <span
-                          className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
-                          style={{ fontSize: "10px" }}
-                        >
-                          {wishlistCount}
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-
-                  {/* Orders Icon */}
-                  <li className="nav-item">
-                    <Link
-                      className="nav-link position-relative px-2 mx-1 text-light d-flex align-items-center"
-                      to="/orders"
-                      title="Orders"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="lucide lucide-package align-middle"
-                        style={{ marginTop: "-2px" }}
-                      >
-                        <path d="m7.5 4.27 9 5.15"/>
-                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
-                        <path d="m3.3 7 8.7 5 8.7-5"/>
-                        <path d="M12 22V12"/>
-                      </svg>
-                    </Link>
-                  </li>
-
-                  {/* User Greeting */}
-                  <li className="nav-item">
-                    <Link className="nav-link fw-semibold text-light px-2" to="/account">
-                      👤 {user.name?.split(" ")[0]}
-                    </Link>
-                  </li>
-
-                  {/* Seller Dashboard */}
-                  {user.role === "seller" && (
-                    <li className="nav-item">
-                      <Link
-                        className="btn btn-outline-warning btn-sm ms-1 text-nowrap"
-                        to="/SellerDashboard"
-                        style={{ borderRadius: "8px" }}
-                      >
-                        Dashboard
-                      </Link>
-                    </li>
-                  )}
-
-                  {/* Logout Button */}
-                  <li className="nav-item">
+                <>
+                  <Link className="nav-icon-link" to="/cart" title="Cart" aria-label="Cart">
+                    <i className="bi bi-bag" />
+                    {cartCount > 0 && <span className="nav-count">{cartCount > 99 ? "99+" : cartCount}</span>}
+                  </Link>
+                  <Link className="nav-icon-link" to="/wishlist" title="Wishlist" aria-label="Wishlist">
+                    <i className="bi bi-heart" />
+                    {wishlistCount > 0 && <span className="nav-count">{wishlistCount > 99 ? "99+" : wishlistCount}</span>}
+                  </Link>
+                  <div className="dropdown">
                     <button
-                      className="btn btn-danger btn-sm ms-1 text-nowrap"
-                      onClick={handleLogout}
-                      style={{ borderRadius: "8px" }}
+                      className="btn btn-light border d-flex align-items-center gap-2 px-3"
+                      type="button"
+                      data-bs-toggle="dropdown"
+                      aria-expanded="false"
                     >
-                      Logout
+                      <span className="user-avatar">{user.name?.charAt(0)?.toUpperCase() || "U"}</span>
+                      <span className="d-none d-lg-inline">{user.name?.split(" ")[0] || "Account"}</span>
+                      <i className="bi bi-chevron-down small" />
                     </button>
-                  </li>
-                </ul>
+                    <ul className="dropdown-menu dropdown-menu-end shadow border-0 mt-2">
+                      <li><Link className="dropdown-item py-2" to="/account"><i className="bi bi-person me-2" />My account</Link></li>
+                      <li><Link className="dropdown-item py-2" to="/orders"><i className="bi bi-box-seam me-2" />My orders</Link></li>
+                      {user.role === "seller" && (
+                        <li><Link className="dropdown-item py-2" to="/SellerDashboard"><i className="bi bi-shop me-2" />Seller dashboard</Link></li>
+                      )}
+                      <li><hr className="dropdown-divider" /></li>
+                      <li>
+                        <button className="dropdown-item py-2 text-danger" onClick={handleLogout}>
+                          <i className="bi bi-box-arrow-right me-2" />Log out
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
+                </>
               ) : (
                 <div className="d-flex align-items-center gap-2">
-                  <Link className="btn btn-outline-light btn-sm" to="/login" style={{ borderRadius: "8px" }}>
+                  <Link className="btn btn-link text-dark text-decoration-none" to="/login">
                     Login
                   </Link>
-                  <Link className="btn btn-success btn-sm" to="/signup" style={{ borderRadius: "8px" }}>
-                    Sign Up
+                  <Link className="btn btn-primary px-3" to="/signup">
+                    Get started
                   </Link>
                 </div>
               )}
             </div>
 
-            {/* Hamburger Menu Toggle Button */}
             <button
-              className="btn btn-outline-light border-0 px-2 ms-1"
-              style={{ fontSize: "22px" }}
+              className="btn btn-light border d-md-none px-3"
               onClick={() => setIsOpen(true)}
               type="button"
               aria-label="Open Navigation Drawer"
             >
-              ☰
+              <i className="bi bi-list fs-5" />
             </button>
           </div>
-
         </div>
       </nav>
 

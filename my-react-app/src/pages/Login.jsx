@@ -96,8 +96,7 @@ function Login() {
       <Navbar searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
       
       <div 
-        className="min-vh-100 d-flex align-items-center justify-content-center py-5"
-        style={{ background: "linear-gradient(135deg, #0d0d0d 0%, #1a1a2e 50%, #0d0d0d 100%)" }}
+        className="auth-page min-vh-100 d-flex align-items-center justify-content-center py-5"
       >
         <div className="w-100" style={{ maxWidth: "420px", padding: "0 16px" }}>
           
@@ -115,7 +114,7 @@ function Login() {
             </p>
           </div>
 
-          <div className="card border-0 shadow-lg" style={{ borderRadius: "16px", background: "#1c1c1e" }}>
+          <div className="card auth-card border-0 shadow-lg" style={{ borderRadius: "16px" }}>
             <div className="card-body p-4">
               
               {error && (

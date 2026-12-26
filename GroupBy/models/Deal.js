@@ -166,7 +166,7 @@ dealSchema.virtual("activeTierPrice").get(function () {
   // If no threshold has been crossed yet, show the lowest tier price
   // as the "entry" group price so the UI always has something to display.
   return active ? active.price : sorted[sorted.length - 1].price;
-});
+}); 
 
 // Include virtuals when converting to JSON (for API responses)
 dealSchema.set("toJSON", { virtuals: true });

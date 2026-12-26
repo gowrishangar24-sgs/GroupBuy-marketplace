@@ -20,7 +20,7 @@ exports.createDeal = async (req, res, next) => {
     // ── Guard: reject non-parseable deadline strings early ───────
     // A DD-MM-YYYY date string (or any invalid value) produces
     // `Invalid Date` in JS and causes Mongoose to throw a CastError
-    // with an unhelpful message. We catch it here and return a clean
+    // with an unhelpful message. We catch it here and return a clean 
     // 400 so the frontend alert always shows a readable explanation.
     const deadlineDate = new Date(deadline);
     if (!deadline || isNaN(deadlineDate.getTime())) {

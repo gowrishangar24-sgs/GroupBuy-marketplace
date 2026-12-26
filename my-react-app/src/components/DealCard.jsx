@@ -34,7 +34,10 @@ function DealCard({
       ? activeTierPriceProp
       : resolveActiveTierPrice(tiers, joined ?? 0);
 
-  const progress = target > 0 ? Math.min((joined / target) * 100, 100) : 0;
+  const joinedCount = joined ?? 0;
+  const targetCount = target ?? 0;
+  const progress =
+    targetCount > 0 ? Math.min((joinedCount / targetCount) * 100, 100) : 0;
 
   const discount =
     originalPrice && groupPrice
@@ -45,103 +48,93 @@ function DealCard({
   const nextTier =
     Array.isArray(tiers) && tiers.length > 0
       ? [...tiers]
-          .sort((a, b) => a.minUsers - b.minUsers)
-          .find((t) => t.minUsers > (joined ?? 0))
+            .sort((a, b) => a.minUsers - b.minUsers)
+            .find((t) => t.minUsers > joinedCount)
       : null;
 
   return (
-    <Link to={`/product/${id}`} className="text-decoration-none">
-      <div
-        className="card h-100 border-0 shadow-lg overflow-hidden"
-        style={{ borderRadius: "20px", transition: "0.3s" }}
-      >
-        {/* Discount Badge */}
-        {discount > 0 && (
-          <div
-            className="position-absolute bg-danger text-white fw-bold px-3 py-2"
-            style={{ top: "15px", left: "15px", zIndex: 2, borderRadius: "50px" }}
-          >
-            {discount}% OFF
-          </div>
-        )}
-
-        {/* Product Image */}
-        <div style={{ height: "240px", overflow: "hidden" }}>
+    <div className="card deal-card h-100 overflow-hidden">
+      <Link to={`/product/${id}`} className="text-decoration-none text-dark">
+        <div className="deal-image-wrap position-relative">
           <img
             src={image || "/shopping.png"}
             alt={title}
-            className="w-100 h-100"
-            style={{ objectFit: "cover" }}
+            className="w-100 h-100 object-fit-cover"
           />
+          {discount > 0 && (
+            <span className="deal-discount pill-badge">
+              <i className="bi bi-lightning-charge-fill" /> {discount}% off
+            </span>
+          )}
+          <span className="deal-urgency pill-badge">
+            <i className="bi bi-clock" /> {daysLeft ?? 0} days left
+          </span>
         </div>
+      </Link>
 
-        <div className="card-body">
-          <h5 className="fw-bold mb-2">{title}</h5>
+      <div className="card-body d-flex flex-column p-4">
+        <Link to={`/product/${id}`} className="text-decoration-none text-dark">
+          <h5 className="deal-title fw-bold mb-2">{title}</h5>
+        </Link>
 
-          <p className="text-muted small mb-3">
-            Seller: {seller || "GroupBuy Store"}
-          </p>
+        <p className="small mb-3">
+          <i className="bi bi-shop me-1" /> {seller || "GroupBuy Store"}
+        </p>
 
-          {/* Current group price + original */}
-          <div className="mb-2">
-            <h4 className="text-success fw-bold mb-0">
-              ₹{groupPrice !== null ? groupPrice : "—"}
-            </h4>
-            <span className="text-muted text-decoration-line-through me-2">
+        <div className="d-flex align-items-end gap-2 mb-3">
+          <span className="deal-price numeric">
+            ₹{groupPrice !== null ? groupPrice : "—"}
+          </span>
+          {originalPrice && (
+            <span className="text-muted text-decoration-line-through small numeric mb-1">
               ₹{originalPrice}
             </span>
-            <span className="badge bg-success">Group Price</span>
+          )}
+          <span className="pill-badge deal-group-badge ms-auto">
+            <i className="bi bi-people-fill" /> Group price
+          </span>
+        </div>
+
+        {nextTier && (
+          <p className="deal-next-tier small mb-3">
+            <i className="bi bi-unlock me-1" />
+            {nextTier.minUsers - joinedCount} more to unlock ₹{nextTier.price}
+          </p>
+        )}
+
+        {Array.isArray(tiers) && tiers.length > 1 && (
+          <div className="d-flex flex-wrap gap-1 mb-3">
+            {[...tiers].sort((a, b) => a.minUsers - b.minUsers).map((t, i) => {
+              const isActive = groupPrice === t.price;
+              return (
+                <span key={i} className={`pill-badge tier-badge ${isActive ? "tier-active" : ""}`}>
+                  {t.minUsers}+ · ₹{t.price}
+                </span>
+              );
+            })}
           </div>
+        )}
 
-          {/* Next tier teaser */}
-          {nextTier && (
-            <div className="alert alert-info py-1 px-2 small mb-2">
-              🔓 {nextTier.minUsers - (joined ?? 0)} more to unlock ₹{nextTier.price}
-            </div>
-          )}
-
-          {/* Tiers summary (collapsed pill list) */}
-          {Array.isArray(tiers) && tiers.length > 1 && (
-            <div className="d-flex flex-wrap gap-1 mb-3">
-              {[...tiers]
-                .sort((a, b) => a.minUsers - b.minUsers)
-                .map((t, i) => {
-                  const isActive = groupPrice === t.price;
-                  return (
-                    <span
-                      key={i}
-                      className={`badge ${isActive ? "bg-success" : "bg-light text-dark border"}`}
-                      style={{ fontSize: "11px" }}
-                    >
-                      {t.minUsers}+ → ₹{t.price}
-                    </span>
-                  );
-                })}
-            </div>
-          )}
-
-          {/* Progress bar */}
-          <div className="d-flex justify-content-between mb-1">
-            <span className="small">👥 Joined</span>
-            <span className="fw-bold small">
-              {joined}/{target}
+        <div className="mt-auto">
+          <div className="d-flex justify-content-between align-items-center mb-2 small">
+            <span className="text-muted"><i className="bi bi-people me-1" />Joined the group</span>
+            <span className="fw-semibold numeric">
+              {joinedCount}/{targetCount}
             </span>
           </div>
-          <div className="progress mb-3" style={{ height: "10px" }}>
+          <div className="progress deal-progress mb-3" role="progressbar" aria-label="Group deal progress" aria-valuenow={progress} aria-valuemin="0" aria-valuemax="100">
             <div
-              className="progress-bar bg-success"
+              className="progress-bar"
               style={{ width: `${progress}%` }}
             />
           </div>
 
-          <div className="alert alert-warning py-2 small mb-3">
-            ⏰ {daysLeft ?? 0} Days Left
-          </div>
-
-          <button className="btn btn-success w-100">View Deal</button>
+          <Link to={`/product/${id}`} className="btn btn-primary w-100 py-2">
+            View group deal <i className="bi bi-arrow-up-right ms-1" />
+          </Link>
         </div>
       </div>
-    </Link>
+    </div>
   );
 }
 
