@@ -21,6 +21,7 @@ const adminRoutes = require("./routes/adminRoutes");
 
 const Deal = require("./models/Deal");
 const Product = require("./models/Product");
+const Order = require("./models/Order");
 
 // 1. INITIALIZE EXPRESS FIRST 
 const app = express();
@@ -108,7 +109,13 @@ cron.schedule("* * * * *", async () => {
     );
 
     for (const deal of expiredDeals) {
-      if (deal.joinedUsers >= deal.targetMembers) {
+      const activeOrderCount = await Order.countDocuments({
+        deal: deal._id,
+        status: { $in: ["pledged", "ready_to_confirm"] },
+      });
+      const activePoolSize = Math.min(deal.joinedUsers, activeOrderCount);
+
+      if (activePoolSize >= deal.targetMembers) {
         // ── Pool met its target: mark completed ──────────────────
         deal.status = "completed";
         await deal.save();

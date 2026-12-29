@@ -177,6 +177,12 @@ function Orders() {
                                 {confirmingId === order._id ? "Confirming..." : "Confirm Order"}
                               </button>
                             )}
+                            <button
+                              className="btn btn-outline-primary btn-sm fw-bold px-3 py-2 rounded-3"
+                              onClick={() => navigate(`/orders/${order._id}`)}
+                            >
+                              View Order
+                            </button>
                           </div>
                         </div>
                       </div>

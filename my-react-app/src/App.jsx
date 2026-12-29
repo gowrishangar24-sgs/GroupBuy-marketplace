@@ -62,6 +62,7 @@ import CreateDeal from "./pages/CreateDeal";
 import MyDeals from "./pages/MyDeals";
 import MyOrders from "./pages/MyOrders";
 import Orders from "./pages/Orders";
+import OrderDetails from "./pages/OrderDetails";
 import Checkout from "./pages/Checkout";
 import Account from "./pages/Account";
 import Cart from "./pages/Cart";
@@ -184,6 +185,7 @@ function App() {
           <Route path="/my-orders" element={<Orders />} />
           <Route path="/MyOrders" element={<Orders />} />
           <Route path="/orders" element={<Orders />} />
+          <Route path="/orders/:id" element={<OrderDetails />} />
 
           {/* Product / Deal Detail */}
           <Route path="/product/:id" element={<ProductDetails />} />

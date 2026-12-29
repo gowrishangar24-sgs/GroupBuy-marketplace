@@ -49,6 +49,12 @@ const orderSchema = new mongoose.Schema(
       min: 0,
     },
 
+    paymentMethod: {
+      type: String,
+      enum: ["COD"],
+      default: "COD",
+    },
+
     paymentStatus: {
       type: String,
       enum: ["pending", "paid", "failed", "refunded"],
@@ -57,8 +63,20 @@ const orderSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["pledged", "ready_to_confirm", "placed", "cancelled", "completed"],
-      default: "pledged",
+      enum: [
+        "pledged",
+        "ready_to_confirm",
+        "pending",
+        "active",
+        "placed",
+        "confirmed",
+        "processing",
+        "shipped",
+        "delivered",
+        "cancelled",
+        "completed",
+      ],
+      default: "placed",
     },
 
     orderStatus: {
@@ -69,6 +87,17 @@ const orderSchema = new mongoose.Schema(
     shippingAddress: {
       type: String,
       default: "",
+    },
+
+    pincode: {
+      type: String,
+      default: "",
+      validate: {
+        validator(value) {
+          return !value || /^\d{6}$/.test(value);
+        },
+        message: "Enter a valid 6-digit pincode",
+      },
     },
   },
   {
@@ -83,7 +112,7 @@ orderSchema.pre("save", function (next) {
   } else if (this.isModified("orderStatus") && !this.isModified("status")) {
     this.status = this.orderStatus;
   }
-  
+  next();
 });
 
 module.exports = mongoose.model("Order", orderSchema);

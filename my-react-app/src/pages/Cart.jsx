@@ -12,6 +12,7 @@ function Cart() {
   // ── 1. NEW STATE FOR CART CHECKOUT FLOW ──
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [address, setAddress] = useState("");
+  const [pinCode, setPinCode] = useState("");
   const [paymentMode, setPaymentMode] = useState("COD");
   const [checkingOut, setCheckingOut] = useState(false);
 
@@ -80,6 +81,10 @@ function Cart() {
       alert("Please enter your shipping address");
       return;
     }
+    if (!/^\d{6}$/.test(pinCode)) {
+      alert("Enter a valid 6-digit pincode");
+      return;
+    }
     
     setCheckingOut(true);
     try {
@@ -91,7 +96,9 @@ function Cart() {
           { 
             productId: item.product._id, 
             quantity: item.quantity, 
-            shippingAddress: address 
+            shippingAddress: address,
+            pincode: pinCode,
+            paymentMethod: paymentMode,
           },
           { headers: { Authorization: `Bearer ${token}` } }
         );
@@ -105,6 +112,7 @@ function Cart() {
       alert("Order Placed");
       setShowCheckoutModal(false);
       setAddress("");
+      setPinCode("");
       navigate("/account"); // Redirect straight to My Orders tab
     } catch (error) {
       alert(error.response?.data?.message || "Checkout failed processing");
@@ -283,6 +291,19 @@ function Cart() {
                       placeholder="Enter your complete home or campus hostel address details..."
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
+                    />
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label fw-semibold">PIN Code</label>
+                    <input
+                      type="text"
+                      className="form-control bg-white text-dark custom-cart-input"
+                      placeholder="6-digit postal code"
+                      value={pinCode}
+                      maxLength={6}
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      onChange={(e) => setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     />
                   </div>
                 </div>

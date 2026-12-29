@@ -25,6 +25,7 @@ function ProductDetails() {
   const [buyingNow, setBuyingNow] = useState(false);
   const [paymentMode, setPaymentMode] = useState("COD");
   const [address, setAddress] = useState("");
+  const [pinCode, setPinCode] = useState("");
 
   useEffect(() => {
     axios
@@ -93,16 +94,27 @@ function ProductDetails() {
       alert("Please enter your shipping address");
       return;
     }
+    if (!/^\d{6}$/.test(pinCode)) {
+      alert("Enter a valid 6-digit pincode");
+      return;
+    }
     setBuyingNow(true);
     try {
       await axios.post(
         "/orders/create",
-        { productId: id, quantity: 1, shippingAddress: address },
+        {
+          productId: id,
+          quantity: 1,
+          shippingAddress: address,
+          pincode: pinCode,
+          paymentMethod: paymentMode,
+        },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       alert("Order Placed");
       setShowBuyModal(false);
       setAddress("");
+      setPinCode("");
       navigate("/account");
     } catch (error) {
       alert(error.response?.data?.message || "Failed to place order");
@@ -319,6 +331,19 @@ function ProductDetails() {
                         placeholder="Enter your full delivery address"
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
+                      />
+                    </div>
+                    <div className="mb-2">
+                      <label className="form-label fw-semibold">PIN Code</label>
+                      <input
+                        type="text"
+                        className="form-control bg-white text-dark custom-add-input"
+                        placeholder="6-digit postal code"
+                        value={pinCode}
+                        maxLength={6}
+                        inputMode="numeric"
+                        pattern="\d{6}"
+                        onChange={(e) => setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                       />
                     </div>
                   </div>

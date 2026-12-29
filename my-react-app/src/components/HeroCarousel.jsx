@@ -23,12 +23,6 @@ function getGroupPrice(deal) {
   return activeTier?.price ?? tiers[tiers.length - 1].price;
 }
 
-function formatPrice(value) {
-  if (value === null || value === undefined || value === "") return "—";
-  const amount = Number(value);
-  return Number.isFinite(amount) ? `₹${amount.toLocaleString("en-IN")}` : "—";
-}
-
 function HeroCarousel({ deals = [] }) {
   const slides = deals.length > 0 ? deals.slice(0, 4) : [FALLBACK_SLIDE];
   const [activeIndex, setActiveIndex] = useState(0);
@@ -36,9 +30,6 @@ function HeroCarousel({ deals = [] }) {
   const touchStart = useRef(null);
   const activeDeal = slides[activeIndex] || slides[0];
   const groupPrice = getGroupPrice(activeDeal);
-  const joined = activeDeal.joinedUsers ?? 0;
-  const target = activeDeal.targetMembers ?? 0;
-  const progress = target > 0 ? Math.min((joined / target) * 100, 100) : 0;
   const discount =
     activeDeal.originalPrice && groupPrice
       ? Math.max(
@@ -142,38 +133,6 @@ function HeroCarousel({ deals = [] }) {
               alt={activeDeal.title}
               className="spotlight-product-image"
             />
-          </div>
-          <div className="spotlight-deal-card">
-            <div className="d-flex align-items-center justify-content-between gap-3 mb-3">
-              <span className="spotlight-card-label">UNLOCKED GROUP PRICE</span>
-              <span className="spotlight-card-live"><span /> LIVE</span>
-            </div>
-            <div className="d-flex align-items-baseline gap-2">
-              <strong className="spotlight-price numeric">{formatPrice(groupPrice)}</strong>
-              {activeDeal.originalPrice && (
-                <span className="spotlight-retail numeric">
-                  {formatPrice(activeDeal.originalPrice)}
-                </span>
-              )}
-            </div>
-            <div className="spotlight-card-meta">
-              <span className="numeric"><i className="bi bi-clock me-1" />{activeDeal.daysLeft ?? 0} days left</span>
-              <span className="numeric">{joined.toLocaleString("en-IN")} joined</span>
-            </div>
-            <div
-              className="spotlight-mini-progress"
-              role="progressbar"
-              aria-label="Group deal progress"
-              aria-valuenow={progress}
-              aria-valuemin="0"
-              aria-valuemax="100"
-            >
-              <span style={{ width: `${progress}%` }} />
-            </div>
-            <div className="spotlight-card-foot numeric">
-              {target > 0 ? `${joined} of ${target} members` : "Join the group to unlock"}
-              <i className="bi bi-people ms-1" />
-            </div>
           </div>
         </div>
 

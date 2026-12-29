@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const Product = require("../models/Product");
+const Deal = require("../models/Deal");
 const User = require("../models/User");
 const { sendOrderConfirmationEmail } = require("../utils/mailer");
 
@@ -10,12 +11,34 @@ const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 // CREATE ORDER
 exports.createOrder = async (req, res, next) => {
   try {
-    const { productId, quantity, shippingAddress } = req.body;
+    const { productId, quantity, shippingAddress, pincode, paymentMethod = "COD" } = req.body;
+
+    if (paymentMethod !== "COD") {
+      return res.status(400).json({
+        success: false,
+        message: "Only Cash on Delivery is supported",
+      });
+    }
+
+    if (!/^\d{6}$/.test(pincode || "")) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid 6-digit pincode",
+      });
+    }
 
     if (!productId || !isValidObjectId(productId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid or missing Product ID",
+      });
+    }
+
+    const parsedQuantity = Number(quantity);
+    if (!Number.isInteger(parsedQuantity) || parsedQuantity < 1) {
+      return res.status(400).json({
+        success: false,
+        message: "Quantity must be a positive whole number",
       });
     }
 
@@ -28,26 +51,30 @@ exports.createOrder = async (req, res, next) => {
       });
     }
 
-    if (product.stock < quantity) {
+    const totalPrice = product.price * parsedQuantity;
+
+    const order = await Order.create({
+      buyer: req.user.id,
+      product: productId,
+      quantity: parsedQuantity,
+      totalPrice,
+      shippingAddress: shippingAddress?.trim() || "",
+      pincode,
+      paymentMethod,
+    });
+
+    const reservedProduct = await Product.findOneAndUpdate(
+      { _id: productId, stock: { $gte: parsedQuantity } },
+      { $inc: { stock: -parsedQuantity } },
+      { new: true }
+    );
+    if (!reservedProduct) {
+      await Order.deleteOne({ _id: order._id });
       return res.status(400).json({
         success: false,
         message: "Insufficient stock",
       });
     }
-
-    const totalPrice = product.price * quantity;
-
-    const order = await Order.create({
-      buyer: req.user.id,
-      product: productId,
-      quantity,
-      totalPrice,
-      shippingAddress: shippingAddress?.trim() || "",
-    });
-
-    // Reduce stock
-    product.stock -= quantity;
-    await product.save();
 
     // Select only safe fields during population
     await order.populate("product", "title image price -_id");
@@ -132,7 +159,6 @@ exports.confirmOrder = async (req, res, next) => {
 
     order.status = "placed";
     order.orderStatus = "placed";
-    order.paymentStatus = "paid";
     await order.save();
 
     await order.populate([
@@ -163,10 +189,9 @@ exports.getOrderById = async (req, res, next) => {
       });
     }
 
-    const order = await Order.findById(id).populate(
-      "product",
-      "title image price seller"
-    );
+    const order = await Order.findById(id)
+      .populate("product", "title image price seller")
+      .populate("deal", "title image originalPrice seller tiers status");
 
     if (!order) {
       return res.status(404).json({
@@ -175,12 +200,10 @@ exports.getOrderById = async (req, res, next) => {
       });
     }
 
-    // Moderate Security Enforcement: 
-    // Allow access ONLY if the user is the buyer OR the seller of the product
     const isBuyer = order.buyer.toString() === req.user.id.toString();
-    const isSeller = order.product && order.product.seller?.toString() === req.user.id.toString();
+    const isAdmin = req.user.role === "admin";
 
-    if (!isBuyer && !isSeller) {
+    if (!isBuyer && !isAdmin) {
       return res.status(403).json({
         success: false,
         message: "Not authorized to view this order",
@@ -218,43 +241,93 @@ exports.cancelOrder = async (req, res, next) => {
       });
     }
 
-    // Only the buyer who created the order can initiate a cancellation
-    if (order.buyer.toString() !== req.user.id.toString()) {
+    // Only the order owner or an administrator can initiate a cancellation.
+    const isBuyer = order.buyer.toString() === req.user.id.toString();
+    const isAdmin = req.user.role === "admin";
+    if (!isBuyer && !isAdmin) {
       return res.status(403).json({
         success: false,
         message: "Not authorized to cancel this order",
       });
     }
 
-    if (
-      order.orderStatus === "shipped" ||
-      order.orderStatus === "delivered" ||
-      order.orderStatus === "cancelled"
-    ) {
+    const cancellableStatuses = [
+      "pledged",
+      "ready_to_confirm",
+      "pending",
+      "active",
+      "placed",
+      "confirmed",
+      "processing",
+      "completed",
+    ];
+    const cancelledOrder = await Order.findOneAndUpdate(
+      {
+        _id: id,
+        status: { $in: cancellableStatuses },
+        orderStatus: { $in: cancellableStatuses },
+      },
+      {
+        $set: {
+          status: "cancelled",
+          orderStatus: "cancelled",
+        },
+      },
+      { new: true, runValidators: true }
+    );
+
+    if (!cancelledOrder) {
       return res.status(400).json({
         success: false,
-        message: "Cannot modify an order that is shipped, delivered, or already cancelled",
+        message: "This order is already cancelled or can no longer be cancelled",
       });
     }
 
-    order.orderStatus = "cancelled";
-    order.paymentStatus = "refunded";
+    if (cancelledOrder.deal) {
+      const updatedDeal = await Deal.findOneAndUpdate(
+        {
+          _id: cancelledOrder.deal,
+          status: "active",
+          joinedUsers: { $gt: 0 },
+          "participants.user": cancelledOrder.buyer,
+        },
+        {
+          $pull: { participants: { user: cancelledOrder.buyer } },
+          $inc: { joinedUsers: -1 },
+        },
+        { new: true }
+      );
 
-    // Restore stock safely
-    if (order.product) {
-      const product = await Product.findById(order.product);
-      if (product) {
-        product.stock += order.quantity;
-        await product.save();
+      if (updatedDeal) {
+        await Order.updateMany(
+          {
+            deal: updatedDeal._id,
+            status: "ready_to_confirm",
+            targetMinBuyers: { $gt: updatedDeal.joinedUsers },
+          },
+          {
+            $set: {
+              status: "pledged",
+              orderStatus: "pledged",
+            },
+          }
+        );
       }
+    } else if (cancelledOrder.product) {
+      await Product.findByIdAndUpdate(cancelledOrder.product, {
+        $inc: { stock: cancelledOrder.quantity },
+      });
     }
 
-    await order.save();
+    await cancelledOrder.populate([
+      { path: "product", select: "title image price seller" },
+      { path: "deal", select: "title image originalPrice seller tiers status" },
+    ]);
 
     res.status(200).json({
       success: true,
       message: "Order cancelled successfully",
-      order,
+      order: cancelledOrder,
     });
 
   } catch (error) {

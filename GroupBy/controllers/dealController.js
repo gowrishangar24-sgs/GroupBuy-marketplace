@@ -148,7 +148,27 @@ exports.joinDeal = async (req, res, next) => {
     if (!deal) return res.status(404).json({ success: false, message: "Deal not found" });
     if (deal.status !== "active") return res.status(400).json({ success: false, message: "This deal is no longer active" });
 
-    let { tierId, shippingAddress, quantity = 1 } = req.body;
+    let {
+      tierId,
+      shippingAddress,
+      pincode,
+      paymentMethod = "COD",
+      quantity = 1,
+    } = req.body;
+
+    if (paymentMethod !== "COD") {
+      return res.status(400).json({
+        success: false,
+        message: "Only Cash on Delivery is supported",
+      });
+    }
+
+    if (!/^\d{6}$/.test(pincode || "")) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid 6-digit pincode",
+      });
+    }
 
     // Locate tier directly from database if tierId supplied
     let matchedTier = null;
@@ -216,6 +236,8 @@ exports.joinDeal = async (req, res, next) => {
       quantity: Number(quantity),
       totalPrice: Number(selectedTierPrice) * Number(quantity),
       shippingAddress: shippingAddress || "",
+      pincode,
+      paymentMethod,
       status: "pledged",
       orderStatus: "pledged",
     });

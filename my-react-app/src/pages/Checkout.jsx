@@ -33,7 +33,6 @@ function Checkout() {
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [pinCode, setPinCode] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("COD");
   const [quantity, setQuantity] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -68,8 +67,8 @@ function Checkout() {
       setError("City is required.");
       return;
     }
-    if (!pinCode.trim()) {
-      setError("PIN code is required.");
+    if (!/^\d{6}$/.test(pinCode)) {
+      setError("Enter a valid 6-digit pincode.");
       return;
     }
 
@@ -85,8 +84,9 @@ function Checkout() {
       targetMinBuyers: targetMembers,
       targetMembers: targetMembers,
       shippingAddress: fullShippingAddress,
+      pincode: pinCode,
       quantity: quantity,
-      paymentMethod: paymentMethod,
+      paymentMethod: "COD",
     };
 
     try {
@@ -168,7 +168,7 @@ function Checkout() {
                   <span className="badge bg-primary rounded-circle px-2 py-1 fs-6">1</span>
                   Delivery Information
                 </h4>
-                <form onSubmit={handlePlaceOrder}>
+                <form onSubmit={handlePlaceOrder} noValidate>
                   <div className="row g-3">
                     <div className="col-md-6">
                       <label className="form-label fw-semibold">Full Name *</label>
@@ -221,7 +221,19 @@ function Checkout() {
                         className="form-control rounded-3 py-2"
                         placeholder="6-digit postal code"
                         value={pinCode}
-                        onChange={(e) => setPinCode(e.target.value)}
+                        maxLength={6}
+                        inputMode="numeric"
+                        pattern="\d{6}"
+                        onChange={(e) => {
+                          const sanitized = e.target.value.replace(/\D/g, "").slice(0, 6);
+                          setPinCode(sanitized);
+                          if (
+                            /^\d{6}$/.test(sanitized) &&
+                            error === "Enter a valid 6-digit pincode."
+                          ) {
+                            setError("");
+                          }
+                        }}
                         required
                       />
                     </div>
@@ -234,105 +246,21 @@ function Checkout() {
                     Payment Method
                   </h4>
 
-                  <div className="row g-3 mb-4">
-                    <div className="col-md-6">
-                      <div
-                        className={`card h-100 border-2 rounded-3 p-3 cursor-pointer ${
-                          paymentMethod === "COD" ? "border-primary bg-primary bg-opacity-10" : "border-light"
-                        }`}
-                        onClick={() => setPaymentMethod("COD")}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <div className="form-check">
-                          <input
-                            className="form-check-input"
-                            type="radio"
-                            name="paymentMethod"
-                            id="cod"
-                            checked={paymentMethod === "COD"}
-                            onChange={() => setPaymentMethod("COD")}
-                          />
-                          <label className="form-check-label fw-bold cursor-pointer" htmlFor="cod">
-                            💵 Cash on Delivery (COD)
-                          </label>
-                          <div className="small text-muted mt-1">Pay when your group order deal confirms</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="col-md-6">
-                      <div
-                        className={`card h-100 border-2 rounded-3 p-3 cursor-pointer ${
-                          paymentMethod === "UPI" ? "border-primary bg-primary bg-opacity-10" : "border-light"
-                        }`}
-                        onClick={() => setPaymentMethod("UPI")}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <div className="form-check">
-                          <input
-                            className="form-check-input"
-                            type="radio"
-                            name="paymentMethod"
-                            id="upi"
-                            checked={paymentMethod === "UPI"}
-                            onChange={() => setPaymentMethod("UPI")}
-                          />
-                          <label className="form-check-label fw-bold cursor-pointer" htmlFor="upi">
-                            📱 UPI / Google Pay / PhonePe
-                          </label>
-                          <div className="small text-muted mt-1">Fast & Instant Payment Authorization</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="col-md-6">
-                      <div
-                        className={`card h-100 border-2 rounded-3 p-3 cursor-pointer ${
-                          paymentMethod === "Card" ? "border-primary bg-primary bg-opacity-10" : "border-light"
-                        }`}
-                        onClick={() => setPaymentMethod("Card")}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <div className="form-check">
-                          <input
-                            className="form-check-input"
-                            type="radio"
-                            name="paymentMethod"
-                            id="card"
-                            checked={paymentMethod === "Card"}
-                            onChange={() => setPaymentMethod("Card")}
-                          />
-                          <label className="form-check-label fw-bold cursor-pointer" htmlFor="card">
-                            💳 Credit / Debit Card
-                          </label>
-                          <div className="small text-muted mt-1">Visa, Mastercard, RuPay accepted</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="col-md-6">
-                      <div
-                        className={`card h-100 border-2 rounded-3 p-3 cursor-pointer ${
-                          paymentMethod === "NetBanking" ? "border-primary bg-primary bg-opacity-10" : "border-light"
-                        }`}
-                        onClick={() => setPaymentMethod("NetBanking")}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <div className="form-check">
-                          <input
-                            className="form-check-input"
-                            type="radio"
-                            name="paymentMethod"
-                            id="netbanking"
-                            checked={paymentMethod === "NetBanking"}
-                            onChange={() => setPaymentMethod("NetBanking")}
-                          />
-                          <label className="form-check-label fw-bold cursor-pointer" htmlFor="netbanking">
-                            🏦 Net Banking
-                          </label>
-                          <div className="small text-muted mt-1">All major Indian banks supported</div>
-                        </div>
-                      </div>
+                  <div className="card border-2 border-primary bg-primary bg-opacity-10 rounded-3 p-3 mb-4">
+                    <div className="form-check">
+                      <input
+                        className="form-check-input"
+                        type="radio"
+                        name="paymentMethod"
+                        id="cod"
+                        value="COD"
+                        checked
+                        readOnly
+                      />
+                      <label className="form-check-label fw-bold" htmlFor="cod">
+                        Cash on Delivery
+                      </label>
+                      <div className="small text-muted mt-1">Pay when your order is delivered.</div>
                     </div>
                   </div>
 
