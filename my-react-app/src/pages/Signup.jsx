@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
+import AuthLayout from "../components/AuthLayout";
 import axios from "axios";
 import { useNavigate, Link } from "react-router-dom";
 
@@ -12,6 +14,7 @@ function Signup() {
   const [loading, setLoading] = useState(false);
   const [otpSending, setOtpSending] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
+  const [showPassword, setShowPassword] = useState(false);
   const [usernameStatus, setUsernameStatus] = useState(null); // null | "checking" | "available" | "taken"
   const usernameDebounce = useRef(null);
 
@@ -171,9 +174,9 @@ function Signup() {
   };
 
   const usernameIcon = () => {
-    if (usernameStatus === "checking") return <span className="input-group-text bg-white border-start-0"><span className="spinner-border spinner-border-sm text-secondary" /></span>;
-    if (usernameStatus === "available") return <span className="input-group-text bg-white border-start-0 text-success fw-bold">✓</span>;
-    if (usernameStatus === "taken") return <span className="input-group-text bg-white border-start-0 text-danger fw-bold">✗</span>;
+    if (usernameStatus === "checking") return <span className="auth-input-trailing"><span className="spinner-border spinner-border-sm text-secondary" /></span>;
+    if (usernameStatus === "available") return <span className="auth-input-trailing text-success"><i className="bi bi-check-lg" /></span>;
+    if (usernameStatus === "taken") return <span className="auth-input-trailing text-danger"><i className="bi bi-x-lg" /></span>;
     return null;
   };
 
@@ -184,27 +187,12 @@ function Signup() {
   return (
     <>
       <Navbar />
-
-      <div
-        className="auth-page min-vh-100 d-flex align-items-center justify-content-center py-5"
+      <AuthLayout
+        title={step === 1 ? "Create your account" : "Verify your email"}
+        description={step === 1
+          ? "Join GroupBuy and start saving together."
+          : `We sent a 6-digit code to ${formData.email}.`}
       >
-        <div className="w-100" style={{ maxWidth: "480px", padding: "0 16px" }}>
-
-          {/* Logo / brand */}
-          <div className="text-center mb-4">
-            <img src="/title.png" alt="GroupBuy" height="48" className="mb-3" />
-            <h4 className="text-white fw-bold mb-1">
-              {step === 1 ? "Create your account" : "Verify your email"}
-            </h4>
-            <p className="text-secondary small">
-              {step === 1
-                ? "Join GroupBuy and start saving together"
-                : `We sent a 6-digit code to ${formData.email}`}
-            </p>
-          </div>
-
-          <div className="card auth-card border-0 shadow-lg" style={{ borderRadius: "16px" }}>
-            <div className="card-body p-4">
 
               {/* ── STEP 1: Signup Form ── */}
               {step === 1 && (
@@ -216,18 +204,18 @@ function Signup() {
 
                   {/* Username */}
                   <div className="mb-3">
-                    <label className="form-label text-light small fw-semibold">Username</label>
-                    <div className="input-group">
-                      <span className="input-group-text bg-dark border-end-0 text-secondary border-secondary">@</span>
+                    <label className="form-label" htmlFor="signup-username">Username</label>
+                    <div className="auth-input-group">
+                      <span className="auth-input-icon"><i className="bi bi-at" /></span>
                       <input
+                        id="signup-username"
                         type="text"
                         name="username"
-                        className={`form-control bg-dark text-white border-secondary border-start-0 ${errors.username ? "is-invalid" : ""}`}
+                        className={`form-control ${usernameStatus ? "has-trailing" : ""} ${errors.username ? "is-invalid" : ""}`}
                         placeholder="choose a unique username"
                         value={formData.username}
                         onChange={handleChange}
                         autoComplete="username"
-                        style={{ borderRight: usernameStatus ? "none" : undefined }}
                       />
                       {usernameIcon()}
                     </div>
@@ -242,61 +230,85 @@ function Signup() {
 
                   {/* Full Name */}
                   <div className="mb-3">
-                    <label className="form-label text-light small fw-semibold">Full Name</label>
-                    <input
-                      type="text"
-                      name="name"
-                      className={`form-control bg-dark text-white border-secondary ${errors.name ? "is-invalid" : ""}`}
-                      placeholder="Your full name"
-                      value={formData.name}
-                      onChange={handleChange}
-                      autoComplete="name"
-                    />
+                    <label className="form-label" htmlFor="signup-name">Full name</label>
+                    <div className="auth-input-group">
+                      <span className="auth-input-icon"><i className="bi bi-person" /></span>
+                      <input
+                        id="signup-name"
+                        type="text"
+                        name="name"
+                        className={`form-control ${errors.name ? "is-invalid" : ""}`}
+                        placeholder="Your full name"
+                        value={formData.name}
+                        onChange={handleChange}
+                        autoComplete="name"
+                      />
+                    </div>
                     {errors.name && <div className="invalid-feedback">{errors.name}</div>}
                   </div>
 
                   {/* Date of Birth */}
                   <div className="mb-3">
-                    <label className="form-label text-light small fw-semibold">Date of Birth</label>
-                    <input
-                      type="date"
-                      name="dob"
-                      className={`form-control bg-dark text-white border-secondary ${errors.dob ? "is-invalid" : ""}`}
-                      value={formData.dob}
-                      onChange={handleChange}
-                      max={maxDobStr}
-                    />
+                    <label className="form-label" htmlFor="signup-dob">Date of birth</label>
+                    <div className="auth-input-group">
+                      <span className="auth-input-icon"><i className="bi bi-calendar3" /></span>
+                      <input
+                        id="signup-dob"
+                        type="date"
+                        name="dob"
+                        className={`form-control ${errors.dob ? "is-invalid" : ""}`}
+                        value={formData.dob}
+                        onChange={handleChange}
+                        max={maxDobStr}
+                      />
+                    </div>
                     {errors.dob && <div className="invalid-feedback">{errors.dob}</div>}
                   </div>
 
                   {/* Email */}
                   <div className="mb-3">
-                    <label className="form-label text-light small fw-semibold">Email Address</label>
-                    <input
-                      type="email"
-                      name="email"
-                      className={`form-control bg-dark text-white border-secondary ${errors.email ? "is-invalid" : ""}`}
-                      placeholder="you@gmail.com"
-                      value={formData.email}
-                      onChange={handleChange}
-                      autoComplete="email"
-                    />
+                    <label className="form-label" htmlFor="signup-email">Email address</label>
+                    <div className="auth-input-group">
+                      <span className="auth-input-icon"><i className="bi bi-envelope" /></span>
+                      <input
+                        id="signup-email"
+                        type="email"
+                        name="email"
+                        className={`form-control ${errors.email ? "is-invalid" : ""}`}
+                        placeholder="you@example.com"
+                        value={formData.email}
+                        onChange={handleChange}
+                        autoComplete="email"
+                      />
+                    </div>
                     {errors.email && <div className="invalid-feedback">{errors.email}</div>}
                     <div className="text-secondary small mt-1">A verification code will be sent to this address</div>
                   </div>
 
                   {/* Password */}
                   <div className="mb-3">
-                    <label className="form-label text-light small fw-semibold">Password</label>
-                    <input
-                      type="password"
-                      name="password"
-                      className={`form-control bg-dark text-white border-secondary ${errors.password ? "is-invalid" : ""}`}
-                      placeholder="Mix of letters and numbers"
-                      value={formData.password}
-                      onChange={handleChange}
-                      autoComplete="new-password"
-                    />
+                    <label className="form-label" htmlFor="signup-password">Password</label>
+                    <div className="auth-input-group">
+                      <span className="auth-input-icon"><i className="bi bi-lock" /></span>
+                      <input
+                        id="signup-password"
+                        type={showPassword ? "text" : "password"}
+                        name="password"
+                        className={`form-control has-trailing ${errors.password ? "is-invalid" : ""}`}
+                        placeholder="Mix of letters and numbers"
+                        value={formData.password}
+                        onChange={handleChange}
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        className="auth-input-trailing"
+                        onClick={() => setShowPassword((visible) => !visible)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                      >
+                        <i className={`bi ${showPassword ? "bi-eye-slash" : "bi-eye"}`} />
+                      </button>
+                    </div>
                     {errors.password
                       ? <div className="invalid-feedback">{errors.password}</div>
                       : <div className="text-secondary small mt-1">6+ characters · must include letters and numbers</div>
@@ -305,16 +317,20 @@ function Signup() {
 
                   {/* Role */}
                   <div className="mb-4">
-                    <label className="form-label text-light small fw-semibold">I want to</label>
-                    <select
-                      name="role"
-                      className="form-select bg-dark text-white border-secondary"
-                      value={formData.role}
-                      onChange={handleChange}
-                    >
-                      <option value="buyer">Buy Products</option>
-                      <option value="seller">Sell Products</option>
-                    </select>
+                    <label className="form-label" htmlFor="signup-role">I want to</label>
+                    <div className="auth-input-group">
+                      <span className="auth-input-icon"><i className="bi bi-person-workspace" /></span>
+                      <select
+                        id="signup-role"
+                        name="role"
+                        className="form-select"
+                        value={formData.role}
+                        onChange={handleChange}
+                      >
+                        <option value="buyer">Buy products</option>
+                        <option value="seller">Sell products</option>
+                      </select>
+                    </div>
                   </div>
 
                   <button
@@ -341,16 +357,15 @@ function Signup() {
 
                   <div className="text-center mb-4">
                     <div
-                      className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
-                      style={{ width: 64, height: 64, background: "#198754", fontSize: 28 }}
+                      className="auth-otp-icon d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
                     >
-                      ✉️
+                      <i className="bi bi-envelope-check" />
                     </div>
                     <p className="text-secondary small mb-0">Check your spam folder if you don't see it</p>
                   </div>
 
                   {/* OTP Boxes */}
-                  <div className="d-flex justify-content-center gap-2 mb-2">
+                  <div className="d-flex justify-content-center gap-1 gap-sm-2 mb-2">
                     {otp.map((digit, i) => (
                       <input
                         key={i}
@@ -362,8 +377,7 @@ function Signup() {
                         onChange={(e) => handleOtpChange(i, e.target.value)}
                         onKeyDown={(e) => handleOtpKeyDown(i, e)}
                         onPaste={i === 0 ? handleOtpPaste : undefined}
-                        className={`form-control text-center fw-bold fs-4 bg-dark text-white border-secondary ${errors.otp ? "border-danger" : ""}`}
-                        style={{ width: "52px", height: "58px", borderRadius: "10px" }}
+                        className={`form-control auth-otp-digit text-center fw-bold fs-4 numeric ${errors.otp ? "border-danger" : ""}`}
                       />
                     ))}
                   </div>
@@ -405,17 +419,8 @@ function Signup() {
                 </form>
               )}
 
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <style>{`
-        .form-control.bg-dark::placeholder { color: #6c757d; }
-        .form-control.bg-dark:focus { border-color: #198754 !important; box-shadow: 0 0 0 2px rgba(25,135,84,0.25); background: #1c1c1e; color: white; }
-        .form-select.bg-dark:focus { border-color: #198754 !important; box-shadow: 0 0 0 2px rgba(25,135,84,0.25); }
-        .input-group-text.bg-dark { color: #6c757d; border-color: #6c757d; }
-      `}</style>
+      </AuthLayout>
+      <Footer />
     </>
   );
 }

@@ -1,14 +1,15 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import axios from "axios";
 import Navbar from "../components/Navbar";
-import CategoryCard from "../components/CategoryCard";
 import CategoryNavbar from "../components/CategoryNavbar";
-import Footer from "../components/Footer";
 import DealCard from "../components/DealCard";
 import ProductCard from "../components/ProductCard";
-import { Link } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
+import HeroCarousel from "../components/HeroCarousel";
+import Footer from "../components/Footer";
+import useRevealOnScroll from "../hooks/useRevealOnScroll";
 
-function getDealPrice(deal) {
+function getGroupPrice(deal) {
   if (deal.activeTierPrice !== undefined && deal.activeTierPrice !== null) {
     return Number(deal.activeTierPrice);
   }
@@ -21,16 +22,109 @@ function getDealPrice(deal) {
   return Number(activeTier?.price ?? sortedTiers[sortedTiers.length - 1].price);
 }
 
+function getDiscount(deal) {
+  const original = Number(deal.originalPrice);
+  const current = getGroupPrice(deal);
+  return original > 0 && Number.isFinite(current)
+    ? Math.max(0, Math.round(((original - current) / original) * 100))
+    : 0;
+}
+
+function getCategory(deal) {
+  const category = deal.category ?? deal.product?.category ?? "";
+  if (typeof category === "string") return category.trim();
+  return category?.name ?? category?.label ?? "";
+}
+
+function DealCardEntry({ deal }) {
+  return (
+    <DealCard
+      id={deal._id}
+      title={deal.title}
+      image={deal.image}
+      originalPrice={deal.originalPrice}
+      tiers={deal.tiers}
+      activeTierPrice={deal.activeTierPrice}
+      joined={deal.joinedUsers}
+      target={deal.targetMembers}
+      seller={deal.seller}
+      daysLeft={deal.daysLeft}
+    />
+  );
+}
+
+function DealSkeletonCard() {
+  return (
+    <div className="card h-100 overflow-hidden">
+      <div className="shimmer-skeleton shimmer-image" />
+      <div className="card-body p-4">
+        <div className="shimmer-skeleton shimmer-line medium" />
+        <div className="shimmer-skeleton shimmer-line short" />
+        <div className="shimmer-skeleton shimmer-line medium mt-4" />
+        <div className="shimmer-skeleton shimmer-line" />
+        <div className="shimmer-skeleton shimmer-action" />
+      </div>
+    </div>
+  );
+}
+
+function DealShelf({ title, eyebrow, deals, emptyText, loading }) {
+  const shelfRef = useRef(null);
+  const moveShelf = (direction) => {
+    shelfRef.current?.scrollBy({
+      left: direction * Math.max(280, shelfRef.current.clientWidth * 0.72),
+      behavior: "smooth",
+    });
+  };
+
+  return (
+    <section className="market-shelf-section reveal-up">
+      <div className="shelf-heading">
+        <div>
+          <span className="shelf-kicker">{eyebrow}</span>
+          <h2 className="shelf-title">{title}</h2>
+        </div>
+        <div className="shelf-controls">
+          <button type="button" className="shelf-arrow" onClick={() => moveShelf(-1)} aria-label={`Scroll ${title} left`}>
+            <i className="bi bi-arrow-left" />
+          </button>
+          <button type="button" className="shelf-arrow" onClick={() => moveShelf(1)} aria-label={`Scroll ${title} right`}>
+            <i className="bi bi-arrow-right" />
+          </button>
+        </div>
+      </div>
+      {loading ? (
+        <div className="shelf-track">
+          {[0, 1, 2].map((item) => (
+            <div className="shelf-slide" key={item}><DealSkeletonCard /></div>
+          ))}
+        </div>
+      ) : deals.length > 0 ? (
+        <div className="shelf-viewport">
+          <div className="shelf-track" ref={shelfRef} tabIndex={0} aria-label={`${title} deals`}>
+            {deals.map((deal) => (
+              <div className="shelf-slide" key={deal._id}><DealCardEntry deal={deal} /></div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="shelf-empty">{emptyText}</div>
+      )}
+    </section>
+  );
+}
+
 function Home() {
   const [deals, setDeals] = useState([]);
   const [products, setProducts] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loadingDeals, setLoadingDeals] = useState(true);
-  const [activeFilter, setActiveFilter] = useState("all");
-  const [sortBy, setSortBy] = useState("popular");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [sortBy, setSortBy] = useState("ending");
+
+  useRevealOnScroll();
 
   useEffect(() => {
-    // axios automatically prepends the baseURL + /api from App.jsx
     Promise.all([
       axios.get("/deals"),
       axios.get("/products"),
@@ -47,113 +141,91 @@ function Home() {
       .finally(() => setLoadingDeals(false));
   }, []);
 
-  const activeDealsOnly = useMemo(
+  const activeDeals = useMemo(
     () => deals.filter((deal) => deal && deal.status === "active" && deal.title),
     [deals]
   );
   const query = searchTerm.trim().toLowerCase();
+  const categories = useMemo(
+    () => [...new Set(activeDeals.map(getCategory).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [activeDeals]
+  );
 
   const filteredDeals = useMemo(() => {
-    const matches = activeDealsOnly.filter((deal) =>
-      deal.title.toLowerCase().includes(query)
-    );
-    return matches.sort((a, b) => {
-      if (sortBy === "ending") return (a.daysLeft ?? 0) - (b.daysLeft ?? 0);
-      if (sortBy === "price-low") return getDealPrice(a) - getDealPrice(b);
-      return (b.joinedUsers ?? 0) - (a.joinedUsers ?? 0);
+    const matches = activeDeals.filter((deal) => {
+      const matchesSearch = deal.title.toLowerCase().includes(query);
+      const matchesCategory =
+        selectedCategory === "all" ||
+        getCategory(deal).toLowerCase() === selectedCategory.toLowerCase();
+      return matchesSearch && matchesCategory;
     });
-  }, [activeDealsOnly, query, sortBy]);
 
-  const filteredProducts = useMemo(() => {
-    const matches = products.filter(
-      (product) => product?.title && product.title.toLowerCase().includes(query)
-    );
-    if (sortBy === "price-low") {
-      return matches.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
-    }
-    return matches;
-  }, [products, query, sortBy]);
+    return matches.sort((a, b) => {
+      if (sortBy === "discount") return getDiscount(b) - getDiscount(a);
+      if (sortBy === "joined") return (b.joinedUsers ?? 0) - (a.joinedUsers ?? 0);
+      if (sortBy === "price") return getGroupPrice(a) - getGroupPrice(b);
+      return (a.daysLeft ?? Number.POSITIVE_INFINITY) - (b.daysLeft ?? Number.POSITIVE_INFINITY);
+    });
+  }, [activeDeals, query, selectedCategory, sortBy]);
 
-  const totalJoined = activeDealsOnly.reduce(
-    (sum, deal) => sum + (Number(deal.joinedUsers) || 0),
+  const spotlightDeals = useMemo(
+    () => [...activeDeals].sort((a, b) => getDiscount(b) - getDiscount(a)).slice(0, 4),
+    [activeDeals]
+  );
+
+  const endingSoonDeals = useMemo(
+    () => [...filteredDeals].sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity)).slice(0, 8),
+    [filteredDeals]
+  );
+
+  const almostUnlockedDeals = useMemo(
+    () =>
+      [...filteredDeals]
+        .filter((deal) => Number(deal.targetMembers) > 0)
+        .sort(
+          (a, b) =>
+            Math.max(0, a.targetMembers - (a.joinedUsers ?? 0)) -
+            Math.max(0, b.targetMembers - (b.joinedUsers ?? 0))
+        )
+        .slice(0, 8),
+    [filteredDeals]
+  );
+
+  const filteredProducts = useMemo(
+    () =>
+      products.filter(
+        (product) => product?.title && product.title.toLowerCase().includes(query)
+      ),
+    [products, query]
+  );
+
+  const avgSavings = useMemo(() => {
+    const savings = activeDeals
+      .map((deal) => {
+        const original = Number(deal.originalPrice);
+        const current = getGroupPrice(deal);
+        return original > 0 && Number.isFinite(current)
+          ? Math.max(0, ((original - current) / original) * 100)
+          : null;
+      })
+      .filter((saving) => saving !== null);
+    return savings.length
+      ? `${Math.round(savings.reduce((sum, saving) => sum + saving, 0) / savings.length)}%`
+      : "—";
+  }, [activeDeals]);
+
+  const unlockedTierCount = activeDeals.reduce(
+    (count, deal) =>
+      count + (deal.tiers || []).filter((tier) => (deal.joinedUsers ?? 0) >= tier.minUsers).length,
     0
   );
+  const hasFilters = selectedCategory !== "all" || sortBy !== "ending" || Boolean(query);
 
-  const categoryCards = [
-    {
-      title: "Top Electronics | Up to 55% off",
-      items: [
-        { image: "/earph.jpg", label: "Headphones" },
-        { image: "/smartw.jpg", label: "Smart Watch" },
-        { image: "/key.jpg", label: "Keyboard" },
-        { image: "/mouse.avif", label: "Mouse" },
-      ],
-    },
-    {
-      title: "Upgrade your kitchen | Up to 50% off",
-      items: [
-        { image: "/cookware.jpg", label: "Cookware" },
-        { image: "/mixer.jpg", label: "Mixer" },
-        { image: "/store.jpg", label: "Storage" },
-        { image: "/furniture.jpg", label: "Furniture" },
-      ],
-    },
-    {
-      title: "Fashion picks | Up to 70% off",
-      items: [
-        { image: "/shoe.jpg", label: "Shoes" },
-        { image: "/dumbells.jpg", label: "Dumbbells" },
-        { image: "/bicyle.jpg", label: "Bicycle" },
-        { image: "/football.jpg", label: "Football" },
-      ],
-    },
-  ];
-
-  const DealRow = ({ list, emptyMsg }) =>
-    list.length === 0 ? (
-      <div className="text-center py-5 bg-white rounded-4 border">
-        <i className="bi bi-search fs-2 text-secondary" />
-        <p className="text-muted mt-2 mb-0">{emptyMsg}</p>
-      </div>
-    ) : (
-      <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
-        {list.map((deal) => (
-          <div key={deal._id} className="col">
-            <DealCard
-              id={deal._id}
-              title={deal.title}
-              image={deal.image}
-              originalPrice={deal.originalPrice}
-              tiers={deal.tiers}
-              activeTierPrice={deal.activeTierPrice}
-              joined={deal.joinedUsers}
-              target={deal.targetMembers}
-              seller={deal.seller}
-              daysLeft={deal.daysLeft}
-            />
-          </div>
-        ))}
-      </div>
-    );
-
-  const DealSkeletons = () => (
-    <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4 placeholder-glow" aria-label="Loading group deals">
-      {[0, 1, 2].map((item) => (
-        <div className="col" key={item}>
-          <div className="card h-100 overflow-hidden">
-            <div className="placeholder w-100 skeleton-image" />
-            <div className="card-body p-4">
-              <span className="placeholder col-8 mb-3" />
-              <span className="placeholder col-5 mb-4" />
-              <span className="placeholder col-4 mb-2" />
-              <span className="placeholder col-12 skeleton-bar mb-4" />
-              <span className="placeholder col-12 skeleton-cta" />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+  const clearFilters = () => {
+    setSelectedCategory("all");
+    setSortBy("ending");
+    setSearchTerm("");
+  };
 
   return (
     <>
@@ -161,197 +233,193 @@ function Home() {
       <CategoryNavbar />
 
       <main>
-        <section className="container home-hero-section py-4 py-lg-5">
-          <div className="home-hero rounded-4 overflow-hidden">
-            <div className="row align-items-center g-0">
-              <div className="col-lg-7 p-4 p-md-5">
-                <span className="hero-eyebrow"><span className="live-dot" /> COMMUNITY-POWERED SAVINGS</span>
-                <h1 className="display-5 fw-bold mt-4 mb-3">
-                  Better prices happen <span>together.</span>
-                </h1>
-                <p className="hero-copy mb-4">
-                  Join a group, unlock a better price, and make every purchase go further.
-                </p>
-                <div className="d-flex flex-wrap gap-2">
-                  <a href="#deals" className="btn btn-primary px-4 py-3">
-                    Explore group deals <i className="bi bi-arrow-down-right ms-1" />
-                  </a>
-                  <Link to="/electronics" className="btn btn-light border px-4 py-3">
-                    Browse categories
-                  </Link>
-                </div>
-              </div>
-              <div className="col-lg-5 d-none d-lg-flex justify-content-center align-items-center p-4">
-                <div className="hero-art-wrap">
-                  <div className="hero-art-glow" />
-                  <img className="hero-art-image" src="/shopping.png" alt="Shop together and save" />
-                  <div className="hero-art-note">
-                    <span className="hero-note-icon"><i className="bi bi-people-fill" /></span>
-                    <span><strong>More people.</strong><small>Better group prices.</small></span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+        <HeroCarousel deals={spotlightDeals} />
 
-          <div className="hero-stats row g-3 mx-0">
-            <div className="col-4">
-              <div className="hero-stat">
-                <strong className="numeric">{activeDealsOnly.length}</strong>
-                <span>Live group deals</span>
-              </div>
+        <div className="container">
+          <section className="market-metrics reveal-up" aria-label="Marketplace live metrics">
+            <div className="market-metric">
+              <span className="market-metric-icon"><i className="bi bi-broadcast-pin" /></span>
+              <span><strong className="numeric">{activeDeals.length}</strong><small>Active deals</small></span>
             </div>
-            <div className="col-4">
-              <div className="hero-stat">
-                <strong className="numeric">{products.length}</strong>
-                <span>Marketplace finds</span>
-              </div>
+            <div className="market-metric">
+              <span className="market-metric-icon"><i className="bi bi-graph-down-arrow" /></span>
+              <span><strong className="numeric">{avgSavings}</strong><small>Avg. group savings</small></span>
             </div>
-            <div className="col-4">
-              <div className="hero-stat">
-                <strong className="numeric">{totalJoined.toLocaleString("en-IN")}</strong>
-                <span>People buying together</span>
+            <div className="market-metric">
+              <span className="market-metric-icon"><i className="bi bi-unlock" /></span>
+              <span><strong className="numeric">{unlockedTierCount}</strong><small>Tiers unlocked</small></span>
+            </div>
+            <div className="market-metric">
+              <span className="market-metric-icon"><i className="bi bi-shield-check" /></span>
+              <span><strong>Buyer protection</strong><small>Secure checkout</small></span>
+            </div>
+          </section>
+
+          <DealShelf
+            title="Ending soon"
+            eyebrow="A LITTLE TIME LEFT"
+            deals={endingSoonDeals}
+            emptyText="No active deals are ending soon. Check back for the next drop."
+            loading={loadingDeals}
+          />
+          <DealShelf
+            title="Almost unlocked"
+            eyebrow="THE NEXT PRICE IS CLOSE"
+            deals={almostUnlockedDeals}
+            emptyText="More groups are forming. Join a deal to get the next price drop moving."
+            loading={loadingDeals}
+          />
+        </div>
+
+        <section className="market-filter-sticky">
+          <div className="container">
+            <div className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 market-filter-row">
+              <div className="category-filter-list" role="group" aria-label="Filter deals by category">
+                <button
+                  type="button"
+                  className={`filter-chip ${selectedCategory === "all" ? "active" : ""}`}
+                  onClick={() => setSelectedCategory("all")}
+                  aria-pressed={selectedCategory === "all"}
+                >
+                  All categories
+                </button>
+                {categories.map((category) => (
+                  <button
+                    type="button"
+                    className={`filter-chip ${selectedCategory === category ? "active" : ""}`}
+                    key={category}
+                    onClick={() => setSelectedCategory(category)}
+                    aria-pressed={selectedCategory === category}
+                  >
+                    {category}
+                  </button>
+                ))}
+              </div>
+              <div className="d-flex align-items-center gap-3 market-filter-actions">
+                {hasFilters && (
+                  <button type="button" className="clear-filter-chip" onClick={clearFilters}>
+                    <i className="bi bi-x-circle" /> Clear filters
+                  </button>
+                )}
+                <label className="d-flex align-items-center gap-2 mb-0">
+                  <span className="d-none d-sm-inline small text-muted">Sort</span>
+                  <select
+                    className="form-select market-sort"
+                    value={sortBy}
+                    onChange={(event) => setSortBy(event.target.value)}
+                    aria-label="Sort group deals"
+                  >
+                    <option value="ending">Ending soon</option>
+                    <option value="discount">Biggest discount</option>
+                    <option value="joined">Most joined</option>
+                    <option value="price">Price: Low–High</option>
+                  </select>
+                </label>
+                <span className="results-count">{filteredDeals.length} results</span>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="container pb-3 pb-lg-4">
+        <section className="container pb-3 reveal-up" id="marketplace">
           <div className="d-flex align-items-end justify-content-between gap-3 mb-3">
             <div>
-              <span className="section-kicker">SHOP BY INTEREST</span>
-              <h2 className="h3 mb-0 mt-1">Find your next favorite</h2>
+              <span className="shelf-kicker">FIND YOUR NEXT DROP</span>
+              <h2 className="shelf-title">Explore group deals</h2>
             </div>
-            <Link to="/electronics" className="link-action text-decoration-none small fw-semibold">
-              All categories <i className="bi bi-arrow-right" />
-            </Link>
+            <span className="results-count d-none d-sm-inline">{filteredDeals.length} live deals</span>
           </div>
-          <div className="row g-3">
-            {categoryCards.map((category, index) => (
-              <div key={index} className="col-lg-4 col-md-6">
-                <CategoryCard title={category.title} items={category.items} linkText="Explore deals" />
-              </div>
-            ))}
+
+          {loadingDeals ? (
+            <div className="marketplace-grid">
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((item) => (
+                <DealSkeletonCard key={item} />
+              ))}
+            </div>
+          ) : filteredDeals.length > 0 ? (
+            <div className="marketplace-grid">
+              {filteredDeals.map((deal) => (
+                <div key={deal._id}><DealCardEntry deal={deal} /></div>
+              ))}
+            </div>
+          ) : (
+            <div className="shelf-empty">
+              <i className="bi bi-search me-2" />
+              {query || selectedCategory !== "all"
+                ? "No group deals match those filters."
+                : "There are no active group deals right now. Check back soon."}
+            </div>
+          )}
+        </section>
+
+        <section className="drop-explainer reveal-up">
+          <div className="container">
+            <div className="text-center">
+              <span className="shelf-kicker text-uppercase" style={{ color: "#93c5fd" }}>A BETTER PRICE, BY DESIGN</span>
+              <h2 className="h2 mt-2">How GroupBuy drops prices</h2>
+              <p className="drop-explainer-lede">
+                A simple group goal turns shared interest into a better price for everyone.
+              </p>
+            </div>
+            <div className="row g-3">
+              {[
+                { icon: "bi-people", step: "01", title: "Join a live deal", copy: "Choose a product and join its active buying group." },
+                { icon: "bi-unlock", step: "02", title: "Unlock lower tiers", copy: "As the group grows, it moves toward better price milestones." },
+                { icon: "bi-bag-check", step: "03", title: "Everyone saves", copy: "The unlocked group price is there for members to enjoy." },
+              ].map((item) => (
+                <div className="col-md-4" key={item.step}>
+                  <article className="drop-step">
+                    <span className="drop-step-icon"><i className={`bi ${item.icon}`} /></span>
+                    <span className="drop-step-number">STEP {item.step}</span>
+                    <h3>{item.title}</h3>
+                    <p>{item.copy}</p>
+                  </article>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
-        <section id="deals" className="container py-4 py-lg-5">
-          <div className="d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-3 mb-4">
+        <section className="container market-products reveal-up">
+          <div className="d-flex align-items-end justify-content-between gap-3 mb-3">
             <div>
-              <span className="section-kicker">THE MORE, THE MERRIER</span>
-              <h2 className="h3 mb-1 mt-1">Shop together, save more</h2>
-              <p className="mb-0">Every new member brings the group closer to its next price drop.</p>
+              <span className="shelf-kicker">JUST LANDED</span>
+              <h2 className="shelf-title">Marketplace finds</h2>
             </div>
-            <Link to="/search?q=" className="link-action text-decoration-none fw-semibold">
-              Discover all deals <i className="bi bi-arrow-right ms-1" />
+            <Link to="/search?q=" className="small fw-semibold text-decoration-none">
+              Browse products <i className="bi bi-arrow-right ms-1" />
             </Link>
           </div>
-
-          <div className="deal-toolbar d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
-            <div className="filter-pills d-flex flex-wrap gap-2" role="group" aria-label="Marketplace filters">
-              {[
-                { id: "all", label: "Everything" },
-                { id: "deals", label: "Group deals" },
-                { id: "products", label: "Products" },
-              ].map((filter) => (
-                <button
-                  key={filter.id}
-                  type="button"
-                  className={`btn btn-sm ${activeFilter === filter.id ? "btn-primary" : "btn-light border"}`}
-                  onClick={() => setActiveFilter(filter.id)}
-                  aria-pressed={activeFilter === filter.id}
-                >
-                  {filter.label}
-                </button>
+          {loadingDeals ? (
+            <div className="marketplace-grid">
+              {[0, 1, 2, 3].map((item) => (
+                <div className="card p-3" key={item}>
+                  <div className="shimmer-skeleton shimmer-image" />
+                  <div className="shimmer-skeleton shimmer-line medium mt-3" />
+                  <div className="shimmer-skeleton shimmer-line short" />
+                </div>
               ))}
             </div>
-            <label className="d-flex align-items-center gap-2 small text-muted">
-              Sort by
-              <select className="form-select form-select-sm sort-select" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-                <option value="popular">Most popular</option>
-                <option value="ending">Ending soon</option>
-                <option value="price-low">Lowest price</option>
-              </select>
-            </label>
-          </div>
-
-          {(activeFilter === "all" || activeFilter === "deals") && (
-            <div className="mb-5">
-              <div className="d-flex align-items-center gap-2 mb-3">
-                <span className="section-icon"><i className="bi bi-lightning-charge-fill" /></span>
-                <h3 className="h5 mb-0">Live group deals</h3>
-                <span className="pill-badge ms-1">{filteredDeals.length} active</span>
-              </div>
-              {loadingDeals ? (
-                <DealSkeletons />
-              ) : (
-                <DealRow
-                  list={filteredDeals.slice(0, 6)}
-                  emptyMsg={searchTerm ? `No deals match "${searchTerm}"` : "No active deals just yet. Check back soon."}
+          ) : filteredProducts.length > 0 ? (
+            <div className="product-shelf">
+              {filteredProducts.slice(0, 8).map((product) => (
+                <ProductCard
+                  key={product._id}
+                  id={product._id}
+                  title={product.title}
+                  image={product.image}
+                  price={product.price}
+                  category={product.category}
+                  seller={product.seller}
+                  stock={product.stock}
                 />
-              )}
-            </div>
-          )}
-
-          {(activeFilter === "all" || activeFilter === "products") && (
-            <div>
-              <div className="d-flex align-items-center justify-content-between gap-3 mb-3">
-                <div className="d-flex align-items-center gap-2">
-                  <span className="section-icon section-icon-blue"><i className="bi bi-stars" /></span>
-                  <h3 className="h5 mb-0">Marketplace picks</h3>
-                </div>
-                <Link to="/search?q=" className="small fw-semibold text-decoration-none">Browse all <i className="bi bi-arrow-right" /></Link>
-              </div>
-              {filteredProducts.length > 0 ? (
-                <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-4">
-                  {filteredProducts.slice(0, 8).map((product) => (
-                    <div key={product._id} className="col">
-                      <ProductCard
-                        id={product._id}
-                        title={product.title}
-                        image={product.image}
-                        price={product.price}
-                        category={product.category}
-                        seller={product.seller}
-                        stock={product.stock}
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                !loadingDeals && (
-                  <div className="text-center py-4 bg-white rounded-4 border">
-                    <p className="text-muted mb-0">{searchTerm ? `No products match "${searchTerm}"` : "New marketplace picks are on their way."}</p>
-                  </div>
-                )
-              )}
-            </div>
-          )}
-        </section>
-
-        <section className="container pb-5">
-          <div className="trust-panel rounded-4 p-4 p-md-5">
-            <div className="row align-items-center g-4">
-              <div className="col-lg-4">
-                <span className="section-kicker">MADE FOR THE GROUP CHAT</span>
-                <h2 className="h3 mt-2 mb-2">Good deals are better shared.</h2>
-                <p className="mb-0">Shop with a community, watch the group grow, and see savings unlock together.</p>
-              </div>
-              {[
-                { icon: "bi-graph-down-arrow", title: "Better prices", copy: "Group milestones unlock bigger savings." },
-                { icon: "bi-people", title: "Shared momentum", copy: "Every member moves the deal forward." },
-                { icon: "bi-shield-check", title: "Trusted marketplace", copy: "Discover deals from marketplace sellers." },
-              ].map((value) => (
-                <div className="col-md-4 col-lg-2" key={value.title}>
-                  <div className="trust-value">
-                    <span className="trust-icon"><i className={`bi ${value.icon}`} /></span>
-                    <h3 className="h6 mt-3">{value.title}</h3>
-                    <p className="small mb-0">{value.copy}</p>
-                  </div>
-                </div>
               ))}
             </div>
-          </div>
+          ) : (
+            <div className="shelf-empty">
+              {query ? `No products match "${searchTerm}".` : "New marketplace picks are on their way."}
+            </div>
+          )}
         </section>
       </main>
 

@@ -8,6 +8,7 @@ function Navbar({ searchTerm, setSearchTerm }) {
   const [isOpen, setIsOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   const user = JSON.parse(localStorage.getItem("user"));
   const token = localStorage.getItem("token");
@@ -40,6 +41,13 @@ function Navbar({ searchTerm, setSearchTerm }) {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    const handleScroll = () => setIsScrolled(window.scrollY > 24);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -48,7 +56,7 @@ function Navbar({ searchTerm, setSearchTerm }) {
 
   return (
     <>
-      <nav className="navbar glass-navbar py-3 px-3">
+      <nav className={`navbar glass-navbar px-3 ${isScrolled ? "nav-scrolled" : ""}`}>
         <div className="container-fluid px-0 d-flex align-items-center gap-3">
           <Link className="navbar-brand fw-bold flex-shrink-0 m-0 text-decoration-none" to="/">
             <span className="d-inline-flex align-items-center gap-2">
@@ -97,11 +105,11 @@ function Navbar({ searchTerm, setSearchTerm }) {
                 <>
                   <Link className="nav-icon-link" to="/cart" title="Cart" aria-label="Cart">
                     <i className="bi bi-bag" />
-                    {cartCount > 0 && <span className="nav-count">{cartCount > 99 ? "99+" : cartCount}</span>}
+                    {cartCount > 0 && <span className="nav-count numeric">{cartCount > 99 ? "99+" : cartCount}</span>}
                   </Link>
                   <Link className="nav-icon-link" to="/wishlist" title="Wishlist" aria-label="Wishlist">
                     <i className="bi bi-heart" />
-                    {wishlistCount > 0 && <span className="nav-count">{wishlistCount > 99 ? "99+" : wishlistCount}</span>}
+                    {wishlistCount > 0 && <span className="nav-count numeric">{wishlistCount > 99 ? "99+" : wishlistCount}</span>}
                   </Link>
                   <div className="dropdown">
                     <button

@@ -1,88 +1,63 @@
-import React from "react";
 import { Link } from "react-router-dom";
 
 function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="bg-dark text-light pt-5 pb-3 mt-5 w-100">
-      <div className="container-fluid px-5">
-        <div className="row justify-content-between">
-          
-          {/* Brand Column */}
-          <div className="col-lg-4 mb-4">
-            <h4 className="fw-bold text-white mb-3">GroupBuy</h4>
-            <p className="text-secondary small" style={{ lineHeight: "1.6" }}>
-              Join forces with other shoppers, unlock exclusive bulk discounts, 
-              and save more together directly from verified wholesale factories.
+    <footer className="dark-market-footer pt-5 pb-3">
+      <div className="container">
+        <div className="row g-4 pb-4">
+          <div className="col-lg-4 col-md-6">
+            <Link to="/" className="footer-brand d-inline-flex align-items-center gap-2 text-decoration-none fs-5">
+              <span className="brand-mark"><i className="bi bi-bag-heart-fill" /></span>
+              <span>Group<span className="text-primary">Buy</span></span>
+            </Link>
+            <p className="mt-3 mb-3 text-secondary small lh-lg" style={{ maxWidth: "350px" }}>
+              A more collaborative way to shop. Join a group, move toward a better tier, and save together.
             </p>
+            <div className="d-flex flex-wrap gap-2">
+              <span className="footer-trust-badge"><i className="bi bi-shield-check" /> Secure checkout</span>
+              <span className="footer-trust-badge"><i className="bi bi-people" /> Community buying</span>
+            </div>
           </div>
 
-          {/* Quick Links Column */}
-          <div className="col-md-3 col-6 mb-4">
-            <h6 className="text-uppercase fw-bold text-secondary small mb-3">Marketplace</h6>
-            <ul className="list-unstyled">
-              <li className="mb-2">
-                <Link to="/" className="text-secondary text-decoration-none small hover-white">Browse Deals</Link>
-              </li>
-              <li className="mb-2">
-                <Link to="/electronics" className="text-secondary text-decoration-none small hover-white">Categories</Link>
-              </li>
-              <li className="mb-2">
-                <Link to="/wishlist" className="text-secondary text-decoration-none small hover-white">My Favorites</Link>
-              </li>
+          <div className="col-6 col-md-3 col-lg-2">
+            <h2 className="footer-column-title text-uppercase mb-3">Marketplace</h2>
+            <ul className="list-unstyled d-grid gap-2 mb-0">
+              <li><Link className="footer-link" to="/">Browse deals</Link></li>
+              <li><Link className="footer-link" to="/electronics">Categories</Link></li>
+              <li><Link className="footer-link" to="/wishlist">Wishlist</Link></li>
+              <li><Link className="footer-link" to="/search?q=">Search products</Link></li>
             </ul>
           </div>
 
-          {/* Seller Tools Column */}
-          <div className="col-md-3 col-6 mb-4">
-            <h6 className="text-uppercase fw-bold text-secondary small mb-3">Seller Center</h6>
-            <ul className="list-unstyled">
-              <li className="mb-2">
-                <Link to="/SellerDashboard" className="text-secondary text-decoration-none small hover-white">Dashboard</Link>
-              </li>
-              <li className="mb-2">
-                <Link to="/AddProduct" className="text-secondary text-decoration-none small hover-white">Add Product</Link>
-              </li>
-              <li className="mb-2">
-                <Link to="/CreateDeal" className="text-secondary text-decoration-none small hover-white">Launch Campaign</Link>
-              </li>
+          <div className="col-6 col-md-3 col-lg-2">
+            <h2 className="footer-column-title text-uppercase mb-3">Seller center</h2>
+            <ul className="list-unstyled d-grid gap-2 mb-0">
+              <li><Link className="footer-link" to="/SellerDashboard">Dashboard</Link></li>
+              <li><Link className="footer-link" to="/AddProduct">Add a product</Link></li>
+              <li><Link className="footer-link" to="/CreateDeal">Launch a deal</Link></li>
+              <li><Link className="footer-link" to="/orders">Orders</Link></li>
             </ul>
           </div>
 
-          {/* Support Column */}
-          <div className="col-md-2 col-6 mb-4">
-            <h6 className="text-uppercase fw-bold text-secondary small mb-3">Support</h6>
-            <ul className="list-unstyled">
-              <li className="mb-2">
-                <Link to="/help-center" className="text-secondary text-decoration-none small hover-white">Help Center</Link>
-              </li>
-              <li className="mb-2">
-                <Link to="/contact-us" className="text-secondary text-decoration-none small hover-white">Contact Us</Link>
-              </li>
-              <li className="mb-2">
-                <Link Mackenzie to="/faqs" className="text-secondary text-decoration-none small hover-white">FAQs</Link>
-              </li>
+          <div className="col-6 col-md-3 col-lg-2">
+            <h2 className="footer-column-title text-uppercase mb-3">Support</h2>
+            <ul className="list-unstyled d-grid gap-2 mb-0">
+              <li><Link className="footer-link" to="/help-center">Help center</Link></li>
+              <li><Link className="footer-link" to="/contact-us">Contact us</Link></li>
+              <li><Link className="footer-link" to="/faqs">FAQs</Link></li>
+              <li><Link className="footer-link" to="/account">My account</Link></li>
             </ul>
           </div>
-
         </div>
 
-        <hr className="border-secondary my-4 opacity-25" />
-
-        {/* Bottom Metadata Bar */}
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-center pt-2">
-          <p className="text-secondary small mb-2 mb-md-0">
-            © {currentYear} GroupBuy Marketplace. All Rights Reserved.
-          </p>
-          
+        <hr className="border-secondary opacity-25 my-3" />
+        <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+          <p className="mb-0 text-secondary small">© {currentYear} GroupBuy Marketplace.</p>
+          <span className="text-secondary small">Buy together. Save together.</span>
         </div>
-
       </div>
-
-      <style>{`
-        .hover-white:hover { color: #ffffff !important; transition: color 0.2s ease-in-out; }
-      `}</style>
     </footer>
   );
 }

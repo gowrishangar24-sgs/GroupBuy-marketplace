@@ -51,6 +51,15 @@ function DealCard({
             .sort((a, b) => a.minUsers - b.minUsers)
             .find((t) => t.minUsers > joinedCount)
       : null;
+  const nextMilestone = nextTier?.minUsers ?? targetCount;
+  const remaining = Math.max(0, nextMilestone - joinedCount);
+  const progressMarkers =
+    targetCount > 0 && Array.isArray(tiers)
+      ? tiers
+          .map((tier) => Number(tier.minUsers))
+          .filter((milestone) => milestone > 0 && milestone < targetCount)
+          .map((milestone) => (milestone / targetCount) * 100)
+      : [];
 
   return (
     <div className="card deal-card h-100 overflow-hidden">
@@ -61,12 +70,14 @@ function DealCard({
             alt={title}
             className="w-100 h-100 object-fit-cover"
           />
-          {discount > 0 && (
+          {(discount > 0 || (Array.isArray(tiers) && tiers.length > 0)) && (
             <span className="deal-discount pill-badge">
-              <i className="bi bi-lightning-charge-fill" /> {discount}% off
+              <i className="bi bi-lightning-charge-fill" />
+              {discount > 0 ? `${discount}% off` : "Tiered deal"}
             </span>
           )}
-          <span className="deal-urgency pill-badge">
+          <span className={`deal-live-pill numeric ${daysLeft <= 2 ? "deal-urgent" : ""}`}>
+            <span className="live-dot" />
             <i className="bi bi-clock" /> {daysLeft ?? 0} days left
           </span>
         </div>
@@ -77,17 +88,17 @@ function DealCard({
           <h5 className="deal-title fw-bold mb-2">{title}</h5>
         </Link>
 
-        <p className="small mb-3">
+        <p className="deal-seller small mb-2">
           <i className="bi bi-shop me-1" /> {seller || "GroupBuy Store"}
         </p>
 
         <div className="d-flex align-items-end gap-2 mb-3">
           <span className="deal-price numeric">
-            ₹{groupPrice !== null ? groupPrice : "—"}
+            {groupPrice !== null ? `₹${Number(groupPrice).toLocaleString("en-IN")}` : "—"}
           </span>
           {originalPrice && (
             <span className="text-muted text-decoration-line-through small numeric mb-1">
-              ₹{originalPrice}
+              ₹{Number(originalPrice).toLocaleString("en-IN")}
             </span>
           )}
           <span className="pill-badge deal-group-badge ms-auto">
@@ -98,7 +109,7 @@ function DealCard({
         {nextTier && (
           <p className="deal-next-tier small mb-3">
             <i className="bi bi-unlock me-1" />
-            {nextTier.minUsers - joinedCount} more to unlock ₹{nextTier.price}
+            {remaining} more to unlock ₹{Number(nextTier.price).toLocaleString("en-IN")}
           </p>
         )}
 
@@ -108,7 +119,7 @@ function DealCard({
               const isActive = groupPrice === t.price;
               return (
                 <span key={i} className={`pill-badge tier-badge ${isActive ? "tier-active" : ""}`}>
-                  {t.minUsers}+ · ₹{t.price}
+                  {t.minUsers}+ · ₹{Number(t.price).toLocaleString("en-IN")}
                 </span>
               );
             })}
@@ -117,16 +128,27 @@ function DealCard({
 
         <div className="mt-auto">
           <div className="d-flex justify-content-between align-items-center mb-2 small">
-            <span className="text-muted"><i className="bi bi-people me-1" />Joined the group</span>
-            <span className="fw-semibold numeric">
-              {joinedCount}/{targetCount}
+            <span className="text-muted numeric">
+              <i className="bi bi-people me-1" />
+              {joinedCount} / {targetCount} joined
+              {targetCount > 0 && joinedCount < targetCount
+                ? ` — ${remaining} away from next drop`
+                : ""}
             </span>
+            <span className="fw-semibold numeric">{Math.round(progress)}%</span>
           </div>
-          <div className="progress deal-progress mb-3" role="progressbar" aria-label="Group deal progress" aria-valuenow={progress} aria-valuemin="0" aria-valuemax="100">
-            <div
-              className="progress-bar"
-              style={{ width: `${progress}%` }}
-            />
+          <div
+            className="tier-segment-track mb-3"
+            role="progressbar"
+            aria-label="Group deal progress"
+            aria-valuenow={progress}
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <div className="tier-segment-fill" style={{ width: `${progress}%` }} />
+            {progressMarkers.map((marker, index) => (
+              <span className="tier-segment-marker" style={{ left: `${marker}%` }} key={`${marker}-${index}`} />
+            ))}
           </div>
 
           <Link to={`/product/${id}`} className="btn btn-primary w-100 py-2">
